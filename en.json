@@ -3,6 +3,7 @@
   "langLabel": "Language:",
   "placeholder": "Enter a city name",
   "search": "Search",
+  "moon": "Moon illuminated",
   "searching": "Searching...",
   "loading": "Loading weather for {name}...",
   "notFound": "No city found for \"{city}\".",
