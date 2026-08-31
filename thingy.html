@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title></title>
+</head>
+<body>
+
+<h1 id="pageTitle"></h1>
+
+<p>
+  <label id="langLabel">
+    <select id="langSelect">
+      <option value="en">English</option>
+      <option value="et">Eesti</option>
+    </select>
+  </label>
+</p>
+
+<form id="searchForm">
+  <input type="text" id="cityInput" list="citySuggestions" placeholder="" autocomplete="off">
+  <datalist id="citySuggestions"></datalist>
+  <button type="submit" id="searchBtn"></button>
+</form>
+
+<div id="results"></div>
+
+<script>
+function setCookie(name, value){
+  document.cookie = name + '=' + value + '; max-age=' + (60 * 60 * 24 * 365) + '; path=/';
+}
+function getCookie(name){
+  var allCookies = document.cookie.split('; ');
+  for (var i = 0; i < allCookies.length; i++){
+    var oneCookie = allCookies[i].split('=');
+    if (oneCookie[0] === name) return oneCookie[1];
+  }
+  return null;
+}
+
+var lang = getCookie('lang');
+if (lang === null){
+  lang = 'en';
+}
+
+var text = {};
+
+function loadLanguage(code){
+  fetch(code + '.json')
+    .then(function(response){ return response.json(); })
+    .then(function(data){
+      text = data;     
+      showText();     
+    });
+}
+
+function showText(){
+  document.getElementById('pageTitle').textContent = text.title;
+  document.getElementById('langLabel').firstChild.textContent = text.langLabel + ' ';
+  document.getElementById('cityInput').placeholder = text.placeholder;
+  document.getElementById('searchBtn').textContent = text.search;
+  document.title = text.title;
+}
+
+document.getElementById('langSelect').value = lang;
+loadLanguage(lang);
+
+document.getElementById('langSelect').addEventListener('change', function(){
+  lang = document.getElementById('langSelect').value;
+  setCookie('lang', lang);
+  loadLanguage(lang);
+});
+
+var suggestions = {};
+
+document.getElementById('cityInput').addEventListener('input', function(){
+  var city = document.getElementById('cityInput').value;
+
+  if (city.length < 2){
+    document.getElementById('citySuggestions').innerHTML = '';
+    return;
+  }
+
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city))
+    .then(function(response){ return response.json(); })
+    .then(function(data){
+      var results = data.results;
+      if (!results){
+        document.getElementById('citySuggestions').innerHTML = '';
+        return;
+      }
+
+      suggestions = {};
+      var options = '';
+      for (var i = 0; i < results.length; i++){
+        var label = results[i].name;
+        if (results[i].admin2){
+          label = label + ' (' + results[i].admin2 + ')';
+        }
+        if (results[i].admin1){
+          label = label + ', ' + results[i].admin1;
+        }
+        if (results[i].country){
+          label = label + ', ' + results[i].country;
+        }
+        suggestions[label] = results[i];
+        options = options + '<option value="' + label + '">';
+      }
+      document.getElementById('citySuggestions').innerHTML = options;
+    });
+});
+
+document.getElementById('searchForm').addEventListener('submit', function(e){
+  e.preventDefault();
+
+  var city = document.getElementById('cityInput').value;
+
+  if (suggestions[city]){
+    showWeatherFor(suggestions[city]);
+    return;
+  }
+
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city))
+    .then(function(response){ return response.json(); })
+    .then(function(data){
+      showWeatherFor(data.results[0]);
+    });
+});
+
+function showWeatherFor(place){
+  var lat = place.latitude;
+  var lon = place.longitude;
+
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m&hourly=temperature_2m&forecast_days=1')
+    .then(function(response){ return response.json(); })
+    .then(function(data){
+      var temp = data.current.temperature_2m;
+      var output = place.name + ': ' + temp + ' °C<br><br>';
+
+      for (var i = 0; i < data.hourly.time.length; i++){
+        var hour = data.hourly.time[i]
+        var hourTemp = data.hourly.temperature_2m[i];
+        output = output + hour + ' - ' + hourTemp + ' °C<br>';
+      }
+
+      document.getElementById('results').innerHTML = output;
+    });
+}
+</script>
+
+</body>
+</html>
