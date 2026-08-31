@@ -3,6 +3,7 @@
   "langLabel": "Keel:",
   "placeholder": "Sisesta linna nimi",
   "search": "Otsi",
+  "moon": "Kuu valgustatus",
   "searching": "Otsimine...",
   "loading": "Laen ilma: {name}...",
   "notFound": "Linna \"{city}\" ei leitud.",
