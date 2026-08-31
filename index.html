@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title></title>
+<script src="moon.js"></script>
 </head>
 <body>
 
@@ -22,6 +23,10 @@
   <datalist id="citySuggestions"></datalist>
   <button type="submit" id="searchBtn"></button>
 </form>
+
+<div id="moonBox"></div>
+<p id="moonLabel"></p>
+<div id="moonDays"></div>
 
 <div id="results"></div>
 
@@ -54,12 +59,22 @@ function loadLanguage(code){
     });
 }
 
+var lastPhase = null;
+var lastDate = '';
+
+function showMoonLabel(){
+  if (lastPhase === null) return;
+  document.getElementById('moonLabel').textContent =
+    text.moon + ': ' + Math.round(moonIllumination(lastPhase) * 100) + '% - ' + lastDate;
+}
+
 function showText(){
   document.getElementById('pageTitle').textContent = text.title;
   document.getElementById('langLabel').firstChild.textContent = text.langLabel + ' ';
   document.getElementById('cityInput').placeholder = text.placeholder;
   document.getElementById('searchBtn').textContent = text.search;
   document.title = text.title;
+  showMoonLabel();
 }
 
 document.getElementById('langSelect').value = lang;
@@ -70,6 +85,38 @@ document.getElementById('langSelect').addEventListener('change', function(){
   setCookie('lang', lang);
   loadLanguage(lang);
 });
+
+var moon = null;
+var moonPhases = [];
+var moonDates = [];
+
+function selectMoonDay(index){
+  lastPhase = moonPhases[index];
+  lastDate = moonDates[index];
+  moon.setPhase(lastPhase);
+  showMoonLabel();
+}
+
+function showMoonDays(){
+  var box = document.getElementById('moonDays');
+  var out = '';
+  for (var i = 0; i < moonPhases.length; i++){
+    out = out + '<span data-day="' + i + '" style="cursor:pointer; display:inline-block; text-align:center; margin-right:8px">' +
+          '<span id="dayMoon' + i + '"></span><br>' + moonDates[i].slice(5) + '</span>';
+  }
+  box.innerHTML = out;
+
+  for (var j = 0; j < moonPhases.length; j++){
+    createMoon('dayMoon' + j, { size: 46, craters: false, phase: moonPhases[j] });
+  }
+
+  var days = box.querySelectorAll('span[data-day]');
+  for (var k = 0; k < days.length; k++){
+    days[k].addEventListener('click', function(){
+      selectMoonDay(Number(this.getAttribute('data-day')));
+    });
+  }
+}
 
 var suggestions = {};
 
@@ -131,13 +178,22 @@ function showWeatherFor(place){
   var lat = place.latitude;
   var lon = place.longitude;
 
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m&hourly=temperature_2m&forecast_days=1')
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon + '&current=temperature_2m&hourly=temperature_2m&daily=moon_phase&timezone=auto&forecast_days=7')
     .then(function(response){ return response.json(); })
     .then(function(data){
+      if (moon === null){
+        moon = createMoon('moonBox', { size: 180 });
+      }
+
+      moonPhases = data.daily.moon_phase;
+      moonDates = data.daily.time;
+      showMoonDays();
+      selectMoonDay(0);
+
       var temp = data.current.temperature_2m;
       var output = place.name + ': ' + temp + ' °C<br><br>';
 
-      for (var i = 0; i < data.hourly.time.length; i++){
+      for (var i = 0; i < 24; i++){
         var hour = data.hourly.time[i]
         var hourTemp = data.hourly.temperature_2m[i];
         output = output + hour + ' - ' + hourTemp + ' °C<br>';
